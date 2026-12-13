@@ -1,0 +1,92 @@
+name: mongo-sharding-repl
+services:
+  # Первый шард
+  mongodb1:
+    container_name: mongodb1
+    image: dh-mirror.gitverse.ru/mongo:latest
+    command: mongod --shardsvr --replSet shard1 --port 27017 --bind_ip_all
+    volumes:
+      - mongodb1_data_container:/data/db
+  mongodb1_2:
+    container_name: mongodb1_2
+    image: dh-mirror.gitverse.ru/mongo:latest
+    command: mongod --shardsvr --replSet shard1 --port 27017 --bind_ip_all
+    volumes:
+      - mongodb1_2_data_container:/data/db
+  mongodb1_3:
+    container_name: mongodb1_3
+    image: dh-mirror.gitverse.ru/mongo:latest
+    command: mongod --shardsvr --replSet shard1 --port 27017 --bind_ip_all
+    volumes:
+      - mongodb1_3_data_container:/data/db
+
+  # Второй шард
+  mongodb2:
+    container_name: mongodb2
+    image: dh-mirror.gitverse.ru/mongo:latest
+    command: mongod --shardsvr --replSet shard2 --port 27017 --bind_ip_all
+    volumes:
+      - mongodb2_data_container:/data/db
+  mongodb2_2:
+    container_name: mongodb2_2
+    image: dh-mirror.gitverse.ru/mongo:latest
+    command: mongod --shardsvr --replSet shard2 --port 27017 --bind_ip_all
+    volumes:
+      - mongodb2_2_data_container:/data/db
+  mongodb2_3:
+    container_name: mongodb2_3
+    image: dh-mirror.gitverse.ru/mongo:latest
+    command: mongod --shardsvr --replSet shard2 --port 27017 --bind_ip_all
+    volumes:
+      - mongodb2_3_data_container:/data/db
+
+  # Сервер конфигурации
+  configsrv:
+    container_name: configsrv
+    image: dh-mirror.gitverse.ru/mongo:latest
+    command: mongod --configsvr --replSet configrs --port 27017 --bind_ip_all
+    volumes:
+      - configsrv_data_container:/data/configdb
+
+  # Первый роутер
+  mongos1:
+    container_name: mongos1
+    image: dh-mirror.gitverse.ru/mongo:latest
+    command: mongos --configdb configrs/configsrv:27017 --port 27017 --bind_ip_all
+    depends_on:
+      - configsrv
+      - mongodb1
+      - mongodb2
+
+  # Второй роутер
+  mongos2:
+    container_name: mongos2
+    image: dh-mirror.gitverse.ru/mongo:latest
+    command: mongos --configdb configrs/configsrv:27017 --port 27017 --bind_ip_all
+    depends_on:
+      - configsrv
+      - mongodb1
+      - mongodb2
+
+  pymongo_api:
+    container_name: pymongo_api
+    build:
+      context: api_app
+      dockerfile: Dockerfile
+    depends_on:
+      - mongos1
+      - mongos2
+    ports:
+      - 8080:8080
+    environment:
+      MONGODB_URL: "mongodb://mongos1:27017,mongos2:27017"
+      MONGODB_DATABASE_NAME: "somedb"
+
+volumes:
+  mongodb1_data_container:
+  mongodb1_2_data_container:
+  mongodb1_3_data_container:
+  mongodb2_data_container:
+  mongodb2_2_data_container:
+  mongodb2_3_data_container:
+  configsrv_data_container:
